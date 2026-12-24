@@ -3,13 +3,17 @@
 (function (root) {
   "use strict";
   const S = 7, W = 148 * S, H = 210 * S; // ภาพที่ดัดตรงแล้ว 7 พิกเซลต่อมม.
-  // แบบกระดาษ: c = จุดกลางของจุดดำมุม, m = เครื่องหมายบอก 30/50 ข้อ อยู่คนละที่จึงแยกแบบใหม่กับแบบเดิมได้
+  // แบบกระดาษ: c = จุดกลางของจุดดำมุม, m = เครื่องหมายบอกจำนวนข้อ อยู่คนละที่จึงแยกแบบใหม่กับแบบเดิมได้
   const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
-  const FORMS = [{ c: box(7.5, 7.5, 140.5, 202.5), m: 92, y: 202.5, k: 6 }, { c: box(5, 5, 143, 205), m: 71.75, y: 203.75, k: 9 }];
+  const FORMS = [{ c: box(7.5, 7.5, 140.5, 202.5), m: 92, y: 202.5, k: 6, more: [110, 115] }, { c: box(5, 5, 143, 205), m: 71.75, y: 203.75, k: 9 }];
   const LAYOUT = {
-    30: { rows: 15, x0: 19, cw: 60, hp: 9, vp: 7.65, r: 3.1, y0: 81 },
+    20: { rows: 10, x0: 19, cw: 60, hp: 9, vp: 11.2, r: 2.6, y0: 84.45 },
+    30: { rows: 15, x0: 19, cw: 60, hp: 9, vp: 7.65, r: 2.6, y0: 81 },
+    40: { rows: 14, x0: 12, cw: 43, hp: 6.8, vp: 8.2, r: 2.6, y0: 81.55 },
     50: { rows: 17, x0: 12, cw: 43, hp: 6.8, vp: 6.85, r: 2.6, y0: 80 }
   };
+  // จุดเล็กใต้กระดาษถัดจากจุดแรก (1 = มีจุด) -> [จำนวนข้อ, รัศมีวง] กระดาษ 30 ข้อรุ่นแรกวงใหญ่กว่า จึงยังอ่านได้ทั้งสองขนาด
+  const CODE = { "000": [30, 3.1], "100": [50, 2.6], "010": [30, 2.6], "001": [20, 2.6], "111": [40, 2.6] };
   const BLANK = -1, OVER = -2;
 
   function bubble(n, q, j) {
@@ -102,7 +106,7 @@
     return s / n;
   }
 
-  // ตรวจว่า 4 จุดที่เลือกเป็นกระดาษจริง และรู้ว่าเป็นแบบ 30 หรือ 50 ข้อ
+  // ตรวจว่า 4 จุดที่เลือกเป็นกระดาษจริง และรู้ว่าเป็นแบบกี่ข้อ
   function verify(g, w, h, q) {
     const v = FORMS.map(f => verifyAs(g, w, h, q, f)).filter(Boolean);
     return v.length > 1 && v[1].score > v[0].score ? v[1] : v[0] || null;
@@ -114,16 +118,17 @@
     let my = f.y, dark = 999;
     for (const o of [0, -0.8, 0.8, -1.6, 1.6]) { const v = patch(g, w, h, hm, f.m, f.y + o, 0.7); if (v >= 0 && v < dark - 2) { dark = v; my = f.y + o; } }
     if (dark === 999) return null;
-    const right = patch(g, w, h, hm, f.m + 5, my, 0.5);
+    const marks = [f.m + 5, ...(f.more || [])].map(x => patch(g, w, h, hm, x, my, 0.5));
     const whites = [[f.m - 7.75, my], [f.m + 12.25, my], [f.m, my - 4.45], [l + 8, b - 1], [r - 8, b - 1], [l + 1, t0 + 8], [r - 1, t0 + 8], [l + 1, b - f.k], [r - 1, b - f.k]].map(p => patch(g, w, h, hm, p[0], p[1], 0.6));
-    if (right < 0 || whites.some(v => v < 0)) return null;
+    if (marks.some(v => v < 0) || whites.some(v => v < 0)) return null;
     const near = (whites[0] + whites[1] + whites[2]) / 3;
     if (dark > Math.min(...whites.slice(0, 3)) * 0.72) return null;
     if (Math.min(...whites) < Math.max(...whites) * 0.28) return null;
     if (Math.min(...whites.slice(0, 3)) < Math.max(...whites.slice(0, 3)) * 0.45) return null;
-    const t = (whites[1] - right) / Math.max(1, whites[1] - dark);
-    if (t > 0.35 && t < 0.6) return null;
-    return { hm, f, n: t >= 0.6 ? 50 : 30, score: near - dark };
+    let code = "";
+    for (const v of marks) { const t = (whites[1] - v) / Math.max(1, whites[1] - dark); if (t > 0.35 && t < 0.6) return null; code += t >= 0.6 ? 1 : 0; }
+    const c = CODE[code.padEnd(3, "0")];
+    return c ? { hm, f, n: c[0], r: c[1], score: near - dark } : null;
   }
 
   // คืนมุมเรียง ซ้ายบน ขวาบน ขวาล่าง ซ้ายล่าง ของกระดาษ
@@ -208,8 +213,8 @@
   const CIRC = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)]);
 
   // กระดาษโค้งทำให้วงเลื่อนได้เล็กน้อย จึงหาตำแหน่งจริงทีละกลุ่ม
-  function align(g, n) {
-    const L = LAYOUT[n], off = [];
+  function align(g, n, r) {
+    const L = { ...LAYOUT[n], r }, off = [];
     const cols = Math.ceil(n / L.rows);
     for (let c = 0; c < cols; c++) {
       const cen = [];
@@ -277,8 +282,8 @@
   }
 
   // อ่านคำตอบจากภาพที่ดัดตรงแล้ว
-  function read(g, n, f) {
-    const L = LAYOUT[n], al = align(g, n);
+  function read(g, n, f, r) {
+    const L = { ...LAYOUT[n], r }, al = align(g, n, r);
     const kb = f.c.reduce((s, [x, y]) => s + mean(g, x, y, 1.8) / white(g, Math.max(0.5, x - 5), y > 100 ? y - 8 : y + 4, Math.min(147, x + 5), y > 100 ? y - 4 : y + 8), 0) / 4;
     const fills = [], cross = [];
     for (let q = 0; q < n; q++) {
@@ -354,10 +359,10 @@
     const pts = d.pts.map(p => refine(g, w, h, { x: (p.x + 0.5) * k - 0.5, y: (p.y + 0.5) * k - 0.5 }, Math.sqrt(p.a) * k));
     const v = verify(g, w, h, pts);
     if (!v) return null;
-    const rc = rectify(data, w, h, pts, v.f), rd = read(rc.gray, v.n, v.f);
+    const rc = rectify(data, w, h, pts, v.f), rd = read(rc.gray, v.n, v.f, v.r);
     // ตำแหน่งวงไม่แน่นอน (เงาทับมุมหรือกระดาษโค้งมาก) ห้ามให้คะแนน
-    if (rd.far > 2.35 || rd.low < rd.mid * 0.3 || rd.mid < 15) return { unsure: true, n: v.n };
-    return Object.assign(rd, { n: v.n, rgba: rc.rgba, gray: rc.gray, sig: signature(rc.gray), pts, px: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / (v.f.c[1][0] - v.f.c[0][0]) });
+    if (rd.far > 2.35 || rd.low < rd.mid * 0.3 || rd.mid < 15) return { unsure: true, n: v.n, r: v.r };
+    return Object.assign(rd, { n: v.n, r: v.r, rgba: rc.rgba, gray: rc.gray, sig: signature(rc.gray), pts, px: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / (v.f.c[1][0] - v.f.c[0][0]) });
   }
 
   root.OMR = { S, W, H, LAYOUT, BLANK, OVER, bubble, toGray, homography, apply, detect, process, spots: () => spots, sameName, isSame };

@@ -201,7 +201,7 @@ async function pickScan(_, live) {
 }
 
 async function paper() {
-  page("กระดาษคำตอบ", [30, 50].map(n => `<h2>แบบ ${n} ข้อ</h2><a class="dl" href="sheets/${n}-a4.png?v=58" download="กระดาษคำตอบ-${n}ข้อ-A4.png">A4 มี 2 ชุดต่อแผ่น</a><a class="dl" href="sheets/${n}-half.png?v=58" download="กระดาษคำตอบ-${n}ข้อ-ครึ่งA4.png">ครึ่ง A4 มี 1 ชุด</a>`).join("") + '<p>พิมพ์แล้วต้องเห็นจุดดำครบทั้งสี่มุม ถ้าขาด ให้เลือกพิมพ์แบบพอดีกับหน้ากระดาษ</p>', "#/");
+  page("กระดาษคำตอบ", [20, 30, 40, 50].map(n => `<h2>แบบ ${n} ข้อ</h2><a class="dl" href="sheets/${n}-a4.png?v=59" download="กระดาษคำตอบ-${n}ข้อ-A4.png">A4 มี 2 ชุดต่อแผ่น</a><a class="dl" href="sheets/${n}-half.png?v=59" download="กระดาษคำตอบ-${n}ข้อ-ครึ่งA4.png">ครึ่ง A4 มี 1 ชุด</a>`).join("") + '<p>พิมพ์แล้วต้องเห็นจุดดำครบทั้งสี่มุม ถ้าขาด ให้เลือกพิมพ์แบบพอดีกับหน้ากระดาษ</p>', "#/");
 }
 
 /* ---------- 2. ตั้งค่าเฉลย ---------- */
@@ -232,14 +232,14 @@ async function setup(id, live) {
   const note = keyNote && !keyNote.bad ? keyNote.text : ""; if (note) keyNote = null;
   const save = () => DB.put("sets", s), u = used(s);
   page("ตรวจข้อสอบ", `${note ? `<p><b>${esc(note)}</b></p>` : ""}${u ? `<button class="big" data-start><svg viewBox="0 0 24 24" aria-hidden="true">${TABS[2][3]}</svg>สแกน</button>` : ""}<p class="err" id="err" role="alert"></p>${infoHtml(s)}
-<div class="row"><span>จำนวนข้อ</span><div class="seg">${[30, 50].map(n => `<button data-n="${n}" class="${s.n === n ? "on" : ""}" aria-pressed="${s.n === n}">${n}</button>`).join("")}</div></div>
+<div class="row"><span>จำนวนข้อ</span><div class="seg">${[20, 30, 40, 50].map(n => `<button data-n="${n}" class="${s.n === n ? "on" : ""}" aria-pressed="${s.n === n}">${n}</button>`).join("")}</div></div>
 ${pointsHtml(s)}
 ${u ? `<div class="card"><div class="row"><b>เฉลย</b><span class="mut">ตั้งแล้ว ${u} จาก ${s.n} ข้อ</span></div>${u < s.n ? `<p class="mut">ไม่ตรวจข้อ ${skipped(s)}</p>` : ""}<button class="sec" data-go="#/answers/${id}">ตั้งค่าเฉลย</button></div>` : `<button class="big" data-go="#/answers/${id}">ตั้งค่าเฉลย</button>`}
 `, "#/sets");
   wireInfo(s, save);
   on("[data-n]", async b => {
     const n = +b.dataset.n; if (n === s.n) return;
-    if (n < s.n && s.key.slice(n).some(k => k >= 0) && await ask("<h2>เปลี่ยนเป็น 30 ข้อ?</h2><p>เฉลยข้อ 31–50 จะถูกลบ</p>", [["เปลี่ยน"], ["ยกเลิก", "sec"]]) !== 0) return;
+    if (n < s.n && s.key.slice(n).some(k => k >= 0) && await ask(`<h2>เปลี่ยนเป็น ${n} ข้อ?</h2><p>เฉลยข้อ ${n + 1}–${s.n} จะถูกลบ</p>`, [["เปลี่ยน"], ["ยกเลิก", "sec"]]) !== 0) return;
     s.key = Array.from({ length: n }, (_, i) => i < s.key.length ? s.key[i] : -1); s.n = n; await save(); route();
   });
   on("[data-start]", async () => {
@@ -284,7 +284,7 @@ const jpeg = (cv, q) => new Promise((ok, no) => cv.toBlob(b => b ? b.arrayBuffer
 // ภาพชื่อเก็บออนไลน์ จึงย่อให้เล็กที่สุดเท่าที่ยังอ่านชื่อออก
 function shrink(cv, k) { const c = document.createElement("canvas"); c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k); const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, c.width, c.height); return c; }
 function crop(cv, x, y, w, h) { const c = document.createElement("canvas"), S = OMR.S; c.width = w * S; c.height = h * S; c.getContext("2d").drawImage(cv, x * S, y * S, w * S, h * S, 0, 0, w * S, h * S); return c; }
-function qCrop(cv, n, q) { const L = OMR.LAYOUT[n], [x, y] = OMR.bubble(n, q, 0); return crop(cv, Math.max(0, x - 11), y - L.vp * 0.75, 15 + 4 * L.hp, L.vp * 1.5); }
+function qCrop(cv, n, q) { const L = OMR.LAYOUT[n], [x, y] = OMR.bubble(n, q, 0); const h = Math.min(L.vp, 8); return crop(cv, Math.max(0, x - 11), y - h * 0.75, 15 + 4 * L.hp, h * 1.5); }
 
 // สั่นตอนสแกน: ผ่าน = สั้น 1 ครั้ง, มีข้อต้องดู = ยาว 2 ครั้ง (iPhone ไม่ให้เว็บสั่งสั่น)
 const buzz = look => { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(look ? [180, 100, 180] : 60); };
@@ -539,7 +539,7 @@ async function editSet(id, live) {
 
 // กระดาษของนักเรียนพร้อมเครื่องหมายถูกผิด หน่วยใน SVG เป็นมิลลิเมตร
 function paperView(s, o) {
-  const L = OMR.LAYOUT[s.n], w = s.n === 30 ? 13.6 : 10.6, z = s.n === 30 ? 1 : 0.72, G = "#1a8f3c", R = "#d3122a";
+  const L = OMR.LAYOUT[s.n], wide = L.hp > 8, w = wide ? 13.6 : 10.6, z = wide ? 1 : 0.72, G = "#1a8f3c", R = "#d3122a";
   const mark = o.ans.map((a, i) => {
     const k = s.key[i], [x, y] = OMR.bubble(s.n, i, 0), m = x - w, ok = a === k, c = ok ? G : R;
     const dot = !o.img && a >= 0 ? `<circle cx="${x + a * L.hp}" cy="${y}" r="${L.r * 0.9}" fill="#333"/>` : "";
@@ -549,7 +549,7 @@ function paperView(s, o) {
     const say = a === null ? "ไม่ชัด" : a === -1 ? "ไม่ตอบ" : a === -2 ? "ตอบเกิน" : `ตอบ ${CH[a]} ${ok ? "ถูก" : "ผิด"}`;
     return dot + `<g data-q="${i}" role="button" tabindex="0" aria-label="ข้อ ${i + 1} ${say} แตะเพื่อแก้"><rect x="${m - 2 * z}" y="${y - L.vp / 2}" width="${w + 4 * L.hp + 2 * z + L.r + 0.7}" height="${L.vp}" fill="transparent"/>${ring}${sign}</g>`;
   }).join("");
-  return `<div class="paper"><img ${o.img ? 'class="full"' : ""} alt="กระดาษคำตอบของนักเรียน" src="${o.img ? src(o.img) : `sheets/${s.n}-half.png?v=58`}"><svg viewBox="0 0 148 210">${o.img ? "" : `<image x="10" y="27" width="128" height="19" preserveAspectRatio="none" href="${src(o.name)}"/>`}${mark}</svg></div>`;
+  return `<div class="paper"><img ${o.img ? 'class="full"' : ""} alt="กระดาษคำตอบของนักเรียน" src="${o.img ? src(o.img) : `sheets/${s.n}-half.png?v=59`}"><svg viewBox="0 0 148 210">${o.img ? "" : `<image x="10" y="27" width="128" height="19" preserveAspectRatio="none" href="${src(o.name)}"/>`}${mark}</svg></div>`;
 }
 async function sheetView(id, live) {
   const o = await DB.get("sheets", id), s = o && await DB.get("sets", o.setId), list = s ? await DB.sheets(s.id) : [];
