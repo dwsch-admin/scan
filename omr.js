@@ -3,7 +3,9 @@
 (function (root) {
   "use strict";
   const S = 7, W = 148 * S, H = 210 * S; // ภาพที่ดัดตรงแล้ว 7 พิกเซลต่อมม.
-  const CORNERS = [[5, 5], [143, 5], [143, 205], [5, 205]];
+  // แบบกระดาษ: c = จุดกลางของจุดดำมุม, m = เครื่องหมายบอก 30/50 ข้อ อยู่คนละที่จึงแยกแบบใหม่กับแบบเดิมได้
+  const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
+  const FORMS = [{ c: box(7.5, 7.5, 140.5, 202.5), m: 92, y: 202.5, k: 6 }, { c: box(5, 5, 143, 205), m: 71.75, y: 203.75, k: 9 }];
   const LAYOUT = {
     30: { rows: 15, x0: 19, cw: 60, hp: 9, vp: 7.65, r: 3.1, y0: 81 },
     50: { rows: 17, x0: 12, cw: 43, hp: 6.8, vp: 6.85, r: 2.6, y0: 80 }
@@ -83,7 +85,7 @@
       a /= n; d /= n; c /= n;
       const t = Math.sqrt((a - d) * (a - d) / 4 + c * c), e = ((a + d) / 2 + t) / Math.max(0.01, (a + d) / 2 - t);
       if (rm / n > 0.8 || e > 3) continue; // ไม่ใช่ก้อนทึบ
-      out.push({ x: cx, y: cy, a: n });
+      out.push({ x: cx, y: cy, a: n, sq: rm / n }); // sq: สี่เหลี่ยมราว 0.5 วงกลมราว 0.32
     }
     return out;
   }
@@ -102,14 +104,18 @@
 
   // ตรวจว่า 4 จุดที่เลือกเป็นกระดาษจริง และรู้ว่าเป็นแบบ 30 หรือ 50 ข้อ
   function verify(g, w, h, q) {
-    const hm = homography(CORNERS, q.map(p => [p.x, p.y]));
+    const v = FORMS.map(f => verifyAs(g, w, h, q, f)).filter(Boolean);
+    return v.length > 1 && v[1].score > v[0].score ? v[1] : v[0] || null;
+  }
+  function verifyAs(g, w, h, q, f) {
+    const hm = homography(f.c, q.map(p => [p.x, p.y])), [[l, t0], , [r, b]] = f.c;
     if (!hm) return null;
     // กระดาษโค้งทำให้เครื่องหมายด้านล่างเลื่อนขึ้นลงได้ จึงหาตำแหน่งที่ดำที่สุดก่อน
-    let my = 203.75, dark = 999;
-    for (const o of [0, -0.8, 0.8, -1.6, 1.6]) { const v = patch(g, w, h, hm, 71.75, 203.75 + o, 0.7); if (v >= 0 && v < dark - 2) { dark = v; my = 203.75 + o; } }
+    let my = f.y, dark = 999;
+    for (const o of [0, -0.8, 0.8, -1.6, 1.6]) { const v = patch(g, w, h, hm, f.m, f.y + o, 0.7); if (v >= 0 && v < dark - 2) { dark = v; my = f.y + o; } }
     if (dark === 999) return null;
-    const right = patch(g, w, h, hm, 76.75, my, 0.5);
-    const whites = [[64, my], [84, my], [71.75, my - 4.45], [13, 204], [135, 204], [6, 13], [142, 13], [6, 196], [142, 196]].map(p => patch(g, w, h, hm, p[0], p[1], 0.6));
+    const right = patch(g, w, h, hm, f.m + 5, my, 0.5);
+    const whites = [[f.m - 7.75, my], [f.m + 12.25, my], [f.m, my - 4.45], [l + 8, b - 1], [r - 8, b - 1], [l + 1, t0 + 8], [r - 1, t0 + 8], [l + 1, b - f.k], [r - 1, b - f.k]].map(p => patch(g, w, h, hm, p[0], p[1], 0.6));
     if (right < 0 || whites.some(v => v < 0)) return null;
     const near = (whites[0] + whites[1] + whites[2]) / 3;
     if (dark > Math.min(...whites.slice(0, 3)) * 0.72) return null;
@@ -117,12 +123,13 @@
     if (Math.min(...whites.slice(0, 3)) < Math.max(...whites.slice(0, 3)) * 0.45) return null;
     const t = (whites[1] - right) / Math.max(1, whites[1] - dark);
     if (t > 0.35 && t < 0.6) return null;
-    return { hm, n: t >= 0.6 ? 50 : 30, score: near - dark };
+    return { hm, f, n: t >= 0.6 ? 50 : 30, score: near - dark };
   }
 
   // คืนมุมเรียง ซ้ายบน ขวาบน ขวาล่าง ซ้ายล่าง ของกระดาษ
+  let spots = []; // จุดดำทั้งหมดที่เห็นในภาพล่าสุด ใช้บอกครูว่ามุมไหนยังไม่เข้ากรอบ
   function detect(g, w, h) {
-    const c = squares(g, w, h);
+    const c = spots = squares(g, w, h);
     if (c.length < 4) return null;
     const pick = f => c.slice().sort((a, b) => f(a) - f(b)).slice(0, 7);
     const TL = pick(p => p.x + p.y), TR = pick(p => p.y - p.x), BR = pick(p => -p.x - p.y), BL = pick(p => p.x - p.y);
@@ -135,6 +142,7 @@
         if (b === a || b === c3) continue;
         for (const d of BL) {
           if (d === a || d === b || d === c3) continue;
+          const dg = dist(b, d); if (Math.max(dg, diag) > Math.min(dg, diag) * 1.3) continue; // กระดาษจริงเส้นทแยงมุมยาวใกล้กัน
           const A = [a.a, b.a, c3.a, d.a], mx = Math.max(...A), mn = Math.min(...A);
           if (mx > mn * 2.8) continue;
           const t = dist(a, b), r = dist(b, c3), bt = dist(d, c3), l = dist(a, d);
@@ -147,7 +155,7 @@
             const v = verify(g, w, h, q);
             if (!v) continue;
             const sc = v.score - Math.abs(e - 0.69) * 200 - (mx / mn - 1) * 20;
-            if (!best || sc > best.sc) best = { sc, n: v.n, pts: q.map(p => ({ x: p.x, y: p.y, a: p.a })) };
+            if (!best || sc > best.sc) best = { sc, n: v.n, mm: v.f.c[1][0] - v.f.c[0][0], pts: q.map(p => ({ x: p.x, y: p.y, a: p.a, sq: p.sq })) };
           }
         }
       }
@@ -174,8 +182,8 @@
   }
 
   // ดัดภาพให้ตรง คืน RGBA และขาวดำ
-  function rectify(data, w, h, pts) {
-    const hm = homography(CORNERS, pts.map(p => [p.x, p.y]));
+  function rectify(data, w, h, pts, f) {
+    const hm = homography(f.c, pts.map(p => [p.x, p.y]));
     const out = new Uint8ClampedArray(W * H * 4), gray = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const X = (x + 0.5) / S, Y = (y + 0.5) / S, k = hm[6] * X + hm[7] * Y + 1;
@@ -269,9 +277,9 @@
   }
 
   // อ่านคำตอบจากภาพที่ดัดตรงแล้ว
-  function read(g, n) {
+  function read(g, n, f) {
     const L = LAYOUT[n], al = align(g, n);
-    const kb = CORNERS.reduce((s, [x, y]) => s + mean(g, x, y, 1.8) / white(g, Math.max(0.5, x - 5), y > 100 ? y - 8 : y + 4, Math.min(147, x + 5), y > 100 ? y - 4 : y + 8), 0) / 4;
+    const kb = f.c.reduce((s, [x, y]) => s + mean(g, x, y, 1.8) / white(g, Math.max(0.5, x - 5), y > 100 ? y - 8 : y + 4, Math.min(147, x + 5), y > 100 ? y - 4 : y + 8), 0) / 4;
     const fills = [], cross = [];
     for (let q = 0; q < n; q++) {
       const o = al.at(q), f = [], c = [];
@@ -346,11 +354,11 @@
     const pts = d.pts.map(p => refine(g, w, h, { x: (p.x + 0.5) * k - 0.5, y: (p.y + 0.5) * k - 0.5 }, Math.sqrt(p.a) * k));
     const v = verify(g, w, h, pts);
     if (!v) return null;
-    const rc = rectify(data, w, h, pts), rd = read(rc.gray, v.n);
+    const rc = rectify(data, w, h, pts, v.f), rd = read(rc.gray, v.n, v.f);
     // ตำแหน่งวงไม่แน่นอน (เงาทับมุมหรือกระดาษโค้งมาก) ห้ามให้คะแนน
     if (rd.far > 2.35 || rd.low < rd.mid * 0.3 || rd.mid < 15) return { unsure: true, n: v.n };
-    return Object.assign(rd, { n: v.n, rgba: rc.rgba, gray: rc.gray, sig: signature(rc.gray), pts, px: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / 138 });
+    return Object.assign(rd, { n: v.n, rgba: rc.rgba, gray: rc.gray, sig: signature(rc.gray), pts, px: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / (v.f.c[1][0] - v.f.c[0][0]) });
   }
 
-  root.OMR = { S, W, H, LAYOUT, BLANK, OVER, CORNERS, bubble, toGray, homography, apply, detect, process, read, sameName, isSame };
+  root.OMR = { S, W, H, LAYOUT, BLANK, OVER, bubble, toGray, homography, apply, detect, process, spots: () => spots, sameName, isSame };
 })(typeof window !== "undefined" ? window : globalThis);
