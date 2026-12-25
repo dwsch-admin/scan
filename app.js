@@ -201,7 +201,7 @@ async function pickScan(_, live) {
 }
 
 async function paper() {
-  page("กระดาษคำตอบ", [20, 30, 40, 50].map(n => `<h2>แบบ ${n} ข้อ</h2><a class="dl" href="sheets/${n}-a4.png?v=59" download="กระดาษคำตอบ-${n}ข้อ-A4.png">A4 มี 2 ชุดต่อแผ่น</a><a class="dl" href="sheets/${n}-half.png?v=59" download="กระดาษคำตอบ-${n}ข้อ-ครึ่งA4.png">ครึ่ง A4 มี 1 ชุด</a>`).join("") + '<p>พิมพ์แล้วต้องเห็นจุดดำครบทั้งสี่มุม ถ้าขาด ให้เลือกพิมพ์แบบพอดีกับหน้ากระดาษ</p>', "#/");
+  page("กระดาษคำตอบ", [20, 30, 40, 50].map(n => `<h2>แบบ ${n} ข้อ</h2><a class="dl" href="sheets/${n}-a4.png?v=62" download="กระดาษคำตอบ-${n}ข้อ-A4.png">A4 มี 2 ชุดต่อแผ่น</a><a class="dl" href="sheets/${n}-half.png?v=62" download="กระดาษคำตอบ-${n}ข้อ-ครึ่งA4.png">ครึ่ง A4 มี 1 ชุด</a>`).join("") + '<p>พิมพ์แล้วต้องเห็นจุดดำครบทั้งสี่มุม ถ้าขาด ให้เลือกพิมพ์แบบพอดีกับหน้ากระดาษ</p>', "#/");
 }
 
 /* ---------- 2. ตั้งค่าเฉลย ---------- */
@@ -295,7 +295,7 @@ async function scan(id, live) {
   let list = keyMode ? [] : await DB.sheets(id);
   if (!live()) return;
   const exit = keyMode ? "#/answers/" + id : "#/report/" + id;
-  $app.innerHTML = `<div class="scan"><video playsinline muted autoplay></video><canvas></canvas><div class="aim" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="top"><div class="row" style="justify-content:flex-start"><button class="back" aria-label="กลับ" data-go="${exit}">‹</button><b id="count"></b>${keyMode ? "" : `<span class="tools"><button class="fin" id="fin" hidden>เสร็จ</button></span>`}</div><div id="pop" role="status"></div></div><div class="bot"><div class="hint warn" id="tip" role="status" hidden></div><div class="hint" id="hint" role="status">กำลังเปิดกล้อง…</div><button class="shut" id="shut" aria-label="ถ่ายเอง"></button><label id="file" hidden style="background:#fff;color:#2a1518;border-radius:12px;padding:12px 16px;font-weight:700">ถ่ายหรือเลือกรูปแทน<input type="file" accept="image/*" capture="environment" hidden></label></div></div>`;
+  $app.innerHTML = `<div class="scan"><video playsinline muted autoplay></video><canvas></canvas><div class="aim" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="top"><div class="row" style="justify-content:flex-start"><button class="back" aria-label="กลับ" data-go="${exit}">‹</button><b id="count"></b>${keyMode ? "" : `<span class="tools"><button class="fin" id="fin" hidden>เสร็จ</button></span>`}</div><div id="pop" role="status"></div></div><div class="bot"><div class="hint warn" id="tip" role="status" hidden></div><div class="hint" id="hint" role="status">กำลังเปิดกล้อง…</div><button class="shut" id="shut" aria-label="ถ่ายเอง"></button><label id="file" hidden style="background:#fff;color:#19141f;border-radius:12px;padding:12px 16px;font-weight:700">ถ่ายหรือเลือกรูปแทน<input type="file" accept="image/*" capture="environment" hidden></label></div></div>`;
   const $ = q => $app.querySelector(q), video = $("video"), ov = $("canvas"), hint = t => { if (live() && $("#hint").textContent !== t) $("#hint").textContent = t; };
   const count = () => { $("#count").textContent = keyMode ? "ถ่ายกระดาษเฉลย" : `ตรวจแล้ว ${list.length} แผ่น`; if (!keyMode) $("#fin").hidden = !list.length; };
   count();
@@ -349,7 +349,7 @@ async function scan(id, live) {
   async function finish() { // การ์ดสรุปเมื่อครูกดว่าตรวจเสร็จ
     if (busy) return; busy = true;
     const p = list.map(o => right(s, o.ans) * s.points), look = list.filter(o => unread(s, o).length || over(s, o).length).length;
-    const bits = matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : `<div class="conf" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 9) * 0.09}s;--r:${(i * 83) % 360}deg;--c:${["#7a1f2b", "#c8102e", "#e8b4bb", "#d9a441"][i % 4]}"></i>`).join("")}</div>`;
+    const bits = matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : `<div class="conf" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 9) * 0.09}s;--r:${(i * 83) % 360}deg;--c:${["#8a3fd1", "#c8480f", "#cdb4f5", "#d9a441"][i % 4]}"></i>`).join("")}</div>`;
     const v = await ask(`${bits}<h2 class="mid">ตรวจเสร็จแล้ว ${list.length} แผ่น</h2><p class="mid">${esc(title(s))}</p><div class="nums"><span><b>${num(p.reduce((a, b) => a + b, 0) / p.length)}</b>เฉลี่ย</span><span><b>${num(Math.max(...p))}</b>สูงสุด</span><span><b>${num(Math.min(...p))}</b>ต่ำสุด</span></div><p class="mid mut">คะแนนเต็ม ${full(s)}</p>${look ? `<p class="mid err">มี ${look} แผ่นต้องดู</p>` : ""}`, [["ดูคะแนน"], ["ดาวน์โหลด Excel", "sec"], ["สแกนต่อ", "sec"]]);
     if (!live()) return;
     if (v === 0 || v === 1) { if (v === 1) excel(s, list, {}); return go("#/report/" + id); }
@@ -475,7 +475,7 @@ async function scan(id, live) {
 
 /* ---------- 4. ยืนยันคำตอบ ---------- */
 function pickHtml(sel) { return `<div class="pick">${[...CH].map((c, j) => `<button class="o ${sel === j ? "on" : ""}" data-v="${j}">${c}</button>`).join("")}</div><div class="two"><button class="sec ${sel === -1 ? "on" : ""}" data-v="-1">ไม่ตอบ</button><button class="sec" data-v="-2">ตอบเกิน</button></div>`; }
-function wirePick(root, set) { on("[data-v]", b => { root.querySelectorAll("[data-v]").forEach(o => { const y = o === b; o.classList.toggle("on", y); o.style.background = y ? "#4a0f19" : ""; o.style.color = y ? "#fff" : ""; o.setAttribute("aria-pressed", y); }); set(+b.dataset.v); }, root); }
+function wirePick(root, set) { on("[data-v]", b => { root.querySelectorAll("[data-v]").forEach(o => { const y = o === b; o.classList.toggle("on", y); o.style.background = y ? "#43289a" : ""; o.style.color = y ? "#fff" : ""; o.setAttribute("aria-pressed", y); }); set(+b.dataset.v); }, root); }
 function confirmQ(nameImg, img, q, why, k, of) {
   return new Promise(ok => {
     let v = null;
@@ -549,7 +549,7 @@ function paperView(s, o) {
     const say = a === null ? "ไม่ชัด" : a === -1 ? "ไม่ตอบ" : a === -2 ? "ตอบเกิน" : `ตอบ ${CH[a]} ${ok ? "ถูก" : "ผิด"}`;
     return dot + `<g data-q="${i}" role="button" tabindex="0" aria-label="ข้อ ${i + 1} ${say} แตะเพื่อแก้"><rect x="${m - 2 * z}" y="${y - L.vp / 2}" width="${w + 4 * L.hp + 2 * z + L.r + 0.7}" height="${L.vp}" fill="transparent"/>${ring}${sign}</g>`;
   }).join("");
-  return `<div class="paper"><img ${o.img ? 'class="full"' : ""} alt="กระดาษคำตอบของนักเรียน" src="${o.img ? src(o.img) : `sheets/${s.n}-half.png?v=59`}"><svg viewBox="0 0 148 210">${o.img ? "" : `<image x="10" y="27" width="128" height="19" preserveAspectRatio="none" href="${src(o.name)}"/>`}${mark}</svg></div>`;
+  return `<div class="paper"><img ${o.img ? 'class="full"' : ""} alt="กระดาษคำตอบของนักเรียน" src="${o.img ? src(o.img) : `sheets/${s.n}-half.png?v=62`}"><svg viewBox="0 0 148 210">${o.img ? "" : `<image x="10" y="27" width="128" height="19" preserveAspectRatio="none" href="${src(o.name)}"/>`}${mark}</svg></div>`;
 }
 async function sheetView(id, live) {
   const o = await DB.get("sheets", id), s = o && await DB.get("sets", o.setId), list = s ? await DB.sheets(s.id) : [];

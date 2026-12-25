@@ -14,7 +14,7 @@ const Cloud = (() => {
   const local = () => { const u = recent(); if (!u || sure || state === "in") return false; enter(u); return true; };
   let loading = null;
   const load = () => api ? Promise.resolve() : loading || (loading = (async () => {
-    api = window.CLOUD_API || await within(import("./firebase.js?v=59"), 20000);
+    api = window.CLOUD_API || await within(import("./firebase.js?v=62"), 20000);
     api.onUser(u => { sure = true; store.set(LAST, u && JSON.stringify({ uid: u.uid, email: u.email, name: u.name })); if (user && u && user.uid === u.uid && state === "in") sync(); else enter(u); });
   })().finally(() => { loading = null; }));
   async function start() {

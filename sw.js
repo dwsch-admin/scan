@@ -1,7 +1,7 @@
 "use strict";
 /* เก็บไฟล์แอปไว้ในเครื่อง ให้เปิดได้ตอนไม่มีเน็ต ข้อมูลครูและนักเรียนไม่ผ่านไฟล์นี้
    เปลี่ยน V ให้ตรงกับ ?v= ทุกครั้งที่อัปเดตแอป */
-const V = 59, NAME = "dsw-scan-" + V, SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
+const V = 62, NAME = "dsw-scan-" + V, SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
 const FILES = ["./", "logo.png", ...["style.css", "omr.js", "xlsx.js", "cloud.js", "app.js", "firebase.js"].map(f => f + "?v=" + V), ...["app", "auth", "firestore-lite"].map(f => SDK + "firebase-" + f + ".js")];
 
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))); });
